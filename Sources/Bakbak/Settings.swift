@@ -1,13 +1,5 @@
+import BakbakCore
 import Foundation
-
-enum Language: String, CaseIterable {
-    case english, hindi
-
-    var title: String { self == .english ? "English" : "Hindi and Hinglish" }
-    var pack: String { self == .english ? "en-ru-uk" : "hi-mr-ur" }
-    /// "hi" keeps many English words in Latin letters. "hi-Deva" would write everything in Devanagari.
-    var code: String { self == .english ? "en" : "hi" }
-}
 
 enum Hotkey: String, CaseIterable {
     case rightOption, rightCommand, fn
@@ -32,7 +24,7 @@ enum Hotkey: String, CaseIterable {
 
 enum Settings {
     static var language: Language {
-        get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init) ?? .english }
+        get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init) ?? .automatic }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "language") }
     }
     static var hotkey: Hotkey {

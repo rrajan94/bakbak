@@ -23,6 +23,7 @@ let configs = [
     Config(title: "English", pack: "en-ru-uk", lang: "en"),
     Config(title: "Hindi (hi)", pack: "hi-mr-ur", lang: "hi"),
     Config(title: "Hindi (hi-Deva)", pack: "hi-mr-ur", lang: "hi-Deva"),
+    Config(title: "Automatic (as in the app)", pack: "auto", lang: "auto"),
 ]
 // Overridable so the tool can be tested on synthetic clips without touching real recordings.
 let env = ProcessInfo.processInfo.environment
@@ -121,6 +122,7 @@ func readClip(_ url: URL) -> [Float] {
 
 /// One pack per process, so that peak memory belongs to that pack alone.
 func worker(pack: String, lang: String) {
+    if lang == "auto" { return automaticWorker() }
     let threads = env["BENCH_THREADS"].flatMap(UInt32.init) ?? SpeechModel.performanceCores()
     var loaded: SpeechModel?
     let loadMs = elapsedMs {
@@ -138,6 +140,33 @@ func worker(pack: String, lang: String) {
         let ms = elapsedMs {
             do { text = try model.transcribe(audio, language: lang) } catch { fail(error.localizedDescription) }
         }
+        return ClipResult(clip: sentence.number, seconds: Double(audio.count) / 16_000, ms: ms, text: text)
+    }
+    let result = WorkerResult(loadMs: loadMs, peakMB: memoryFootprintMB().peak, clips: clips)
+    FileHandle.standardOutput.write(try! JSONEncoder().encode(result))
+}
+
+/// The app's own path, including swapping packs between clips.
+func automaticWorker() {
+    let transcriber = Transcriber(modelFolder: "vendor/models")
+    let done = DispatchSemaphore(value: 0)
+    let loadMs = elapsedMs {
+        transcriber.setLanguage(.automatic) { if let error = $0 { fail(error) }; done.signal() }
+        done.wait()
+    }
+    let clips = loadSentences().filter { FileManager.default.fileExists(atPath: clipURL($0.number).path) }.map { sentence in
+        let audio = readClip(clipURL(sentence.number))
+        var text = ""
+        let ms = elapsedMs {
+            transcriber.transcribe(audio) { result in
+                do { text = try result.get() ?? "" } catch { fail(error.localizedDescription) }
+                done.signal()
+            }
+            done.wait()
+        }
+        // Wait for the background reload, as there would be between real dictations.
+        transcriber.setLanguage(.automatic) { _ in done.signal() }
+        done.wait()
         return ClipResult(clip: sentence.number, seconds: Double(audio.count) / 16_000, ms: ms, text: text)
     }
     let result = WorkerResult(loadMs: loadMs, peakMB: memoryFootprintMB().peak, clips: clips)

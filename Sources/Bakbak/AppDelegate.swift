@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let recorder = Recorder()
-    private let transcriber = Transcriber()
+    private let transcriber = Transcriber(modelFolder: Bundle.main.resourcePath ?? ".")
     private let paster = Paster()
     private let indicator = Indicator()
     private lazy var setup = Setup { [weak self] in self?.startListening() }
@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var machine = DictationMachine()
     private var limitTimer: Timer?
     private var releasedAt: TimeInterval = 0
-    private var transcript = ""     // waiting for the machine to say whether to deliver it
+    private var transcript: String? // waiting for the machine to say whether to deliver it
     private var lastTranscript = "" // in memory only
     private var modelError: String?
 
@@ -39,11 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func loadModel() {
         let language = Settings.language
         let started = ProcessInfo.processInfo.systemUptime
-        transcriber.load(language) { [weak self] error in
+        transcriber.setLanguage(language) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.modelError = error
-                if let error { self.indicator.show(.message("Can't load \(language.title): \(error)")) }
+                if let error { self.indicator.show(.message("Can't load the speech model: \(error)")) }
                 let ms = (ProcessInfo.processInfo.systemUptime - started) * 1000
                 self.log.notice("loaded \(language.rawValue, privacy: .public) in \(ms, format: .fixed(precision: 0)) ms, memory \(memoryFootprintMB().current, format: .fixed(precision: 0)) MB")
             }
@@ -125,9 +125,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func deliver(_ text: String) {
-        transcript = ""
-        guard !text.isEmpty else { return indicator.show(.message("Didn't hear anything")) }
+    private func deliver(_ text: String?) {
+        transcript = nil
+        guard let text else { return indicator.show(.message("Didn't hear anything")) }
+        guard !text.isEmpty else {
+            return indicator.show(.message(Settings.language == .automatic
+                ? "Couldn't make that out"
+                : "Couldn't make that out. Language is set to \(Settings.language.title)."))
+        }
         lastTranscript = text
         indicator.dismiss()
         paster.paste(text, onRead: { [log, releasedAt] in

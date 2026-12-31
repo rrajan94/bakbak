@@ -5,13 +5,13 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Measurements only. Never log what the user said.
     private let log = Logger(subsystem: "local.bakbak", category: "timing")
-    /// Stops a stuck key from recording forever.
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let recorder = Recorder()
     private let transcriber = Transcriber(modelFolder: Bundle.main.resourcePath ?? ".")
     private let paster = Paster()
     private let indicator = Indicator()
+    private let correctionWindows = CorrectionWindows()
     private lazy var setup = Setup { [weak self] in self?.startListening() }
     private lazy var hotkeys = HotkeyMonitor(hotkey: Settings.hotkey) { [weak self] in self?.receive($0) }
 
@@ -20,7 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var releasedAt: TimeInterval = 0
     private var transcript: String? // waiting for the machine to say whether to deliver it
     private var lastTranscript = "" // in memory only
-    private var unpasted = ""       // failed to paste while the user was already dictating again
+    private var lastHeard = ""      // the same text before the user's corrections
+    private var unpasted: (text: String, heard: String)? // failed to paste while the user was already dictating again
     private var modelError: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        NSApp.mainMenu = editMenu()
         loadModel()
         if setup.isReady { startListening() } else { setup.show() }
     }
@@ -137,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.log.notice("transcribed \(Double(audio.count) / SpeechModel.sampleRate, format: .fixed(precision: 1)) s in \(ms, format: .fixed(precision: 0)) ms")
                 switch result {
                 case .success(let text):
-                    self.transcript = Settings.hindiInLatinLetters ? text.map(inLatinLetters) : text
+                    self.transcript = text.map(self.format)
                     self.handle(.transcribed(id: id))
                 case .failure(let error):
                     guard self.machine.state == .transcribing(id: id) else { return }
@@ -149,22 +151,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func deliver(_ text: String?) {
+    private func format(_ text: String) -> String {
+        var text = capitalizingOptionLetters(text)
+        if Settings.hindiInLatinLetters { text = inLatinLetters(text) }
+        return Settings.makesLists ? makingLists(text) : text
+    }
+
+    private func deliver(_ heard: String?) {
         transcript = nil
-        guard let text else { return indicator.show(.message("Didn't hear anything")) }
-        guard !text.isEmpty else {
+        guard let heard else { return indicator.show(.message("Didn't hear anything")) }
+        guard !heard.isEmpty else {
             return indicator.show(.message(Settings.language == .automatic
                 ? "Couldn't make that out"
                 : "Couldn't make that out. Language is set to \(Settings.language.title)."))
         }
         paster.settle() // may add the previous text to `unpasted`
-        lastTranscript = unpasted.isEmpty ? text : unpasted + " " + text
-        if unpasted.isEmpty {
-            indicator.dismiss()
-        } else {
+        let text = Settings.corrections.apply(to: heard)
+        lastTranscript = text
+        lastHeard = heard
+        if let unpasted {
+            lastTranscript = unpasted.text + " " + text
+            lastHeard = unpasted.heard + " " + heard
             indicator.show(.message("The text before this wasn't pasted. Both are in the Bakbak menu."))
+        } else {
+            indicator.dismiss()
         }
-        unpasted = ""
+        unpasted = nil
         paster.paste(text, onRead: { [log, releasedAt] in
             let ms = (ProcessInfo.processInfo.systemUptime - releasedAt) * 1000
             let memory = memoryFootprintMB()
@@ -176,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .passwordField: self.indicator.show(.message("Password field: not pasted. Text is in the Bakbak menu."))
             case .notPasted where self.machine.state == .idle:
                 self.indicator.show(.message("Couldn't paste. Text is in the Bakbak menu."))
-            case .notPasted, .interrupted: self.unpasted = self.lastTranscript
+            case .notPasted, .interrupted: self.unpasted = (self.lastTranscript, self.lastHeard)
             }
         })
     }
@@ -196,13 +208,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add(language.title, #selector(chooseLanguage), to: menu, value: language.rawValue, on: language == Settings.language)
         }
         add("Write Hindi in English letters", #selector(toggleLatinLetters), to: menu, on: Settings.hindiInLatinLetters)
+        add("Make lists automatically", #selector(toggleLists), to: menu, on: Settings.makesLists)
         menu.addItem(.separator())
         if !lastTranscript.isEmpty {
-            let preview = lastTranscript.count > 50 ? lastTranscript.prefix(50) + "…" : lastTranscript[...]
+            let line = lastTranscript.replacingOccurrences(of: "\n", with: " ")
+            let preview = line.count > 50 ? line.prefix(50) + "…" : line[...]
             menu.addItem(withTitle: String(preview), action: nil, keyEquivalent: "")
         }
         // Without a transcript it has no action, so it shows greyed out.
         add("Copy last transcript", lastTranscript.isEmpty ? nil : #selector(copyLastTranscript), to: menu)
+        add("Correct last dictation…", lastTranscript.isEmpty ? nil : #selector(correctLastDictation), to: menu)
+        add("My corrections…", #selector(showCorrections), to: menu)
         menu.addItem(.separator())
         let keys = NSMenu()
         for hotkey in Hotkey.allCases {
@@ -220,6 +236,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item)
     }
 
+    /// Never visible, but without it Cmd+V (and so dictation) does nothing in our own windows.
+    private func editMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+        edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
+        let main = NSMenu()
+        main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        return main
+    }
+
+    @objc private func correctLastDictation() {
+        let shown = lastTranscript
+        correctionWindows.correct(shown, heard: lastHeard) { [weak self] edited in
+            guard let self, self.lastTranscript == shown else { return } // there is a newer dictation
+            self.lastTranscript = edited
+        }
+    }
+
+    @objc private func showCorrections() { correctionWindows.showList() }
+
     @objc private func finishSetup() { setup.show() }
 
     @objc private func chooseLanguage(_ item: NSMenuItem) {
@@ -229,6 +270,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleLatinLetters() { Settings.hindiInLatinLetters.toggle() }
+
+    @objc private func toggleLists() { Settings.makesLists.toggle() }
 
     @objc private func chooseHotkey(_ item: NSMenuItem) {
         guard let hotkey = (item.representedObject as? String).flatMap(Hotkey.init) else { return }

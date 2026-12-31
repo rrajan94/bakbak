@@ -12,6 +12,8 @@ It's an early version that I built for my own Mac. There is no download, so you 
 
 - Picks the language for each dictation. You can also lock it to English, or to Hindi and Hinglish.
 - Writes Hindi in English letters ("main bhi aa raha hoon"), or in Devanagari if you prefer.
+- Remembers your corrections. If it gets a word wrong, choose "Correct last dictation…" in the menu, and it writes the right word next time.
+- Turns spoken lists into real ones. Try "Number one, fix the bug. Number two, update the docs" or "I need the following things: milk, eggs and bread". You can switch this off in the menu.
 - Puts your clipboard back after pasting, including images and files.
 - Doesn't paste into password fields.
 - Keeps the last transcript in the menu, in case a paste fails.
@@ -22,7 +24,7 @@ There is no limit on how long you can talk.
 
 ## Privacy
 
-The app makes no network calls and has no analytics or accounts. Audio stays in memory and is dropped once it has been transcribed. The system log gets timings and memory use, never what you said.
+The app makes no network calls and has no analytics or accounts. Audio stays in memory and is dropped once it has been transcribed. The system log gets timings and memory use, never what you said. The words you correct are saved in the app's settings on your Mac until you remove them.
 
 The setup script does go online once, to download the speech engine and its models.
 
@@ -62,7 +64,7 @@ Measured on an Apple M6 with 32 GB of memory:
 
 - Hindi in English letters has no single correct spelling, and English words that aren't on Bakbak's list can look odd. You can add words in [`LatinWords.swift`](Sources/BakbakCore/LatinWords.swift).
 - Very short phrases can land in the wrong language. "Me too" sometimes becomes "mi to", and a quick "main bhi" can become "Maybe". If you only speak English, choose "English only".
-- Technical words are hit and miss. "Webhook" came out as "backbook" in one test.
+- Technical words are hit and miss. "Webhook" came out as "backbook" in one test. A correction fixes that one mistake, but if the word is misheard another way, you have to correct that too.
 - A long dictation isn't saved anywhere until it has been transcribed, so a crash would lose it.
 
 ## How automatic language works

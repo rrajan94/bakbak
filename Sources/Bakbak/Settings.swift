@@ -49,6 +49,14 @@ enum Settings {
         get { UserDefaults.standard.object(forKey: "hindiInLatinLetters") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "hindiInLatinLetters") }
     }
+    static var makesLists: Bool {
+        get { UserDefaults.standard.object(forKey: "makesLists") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "makesLists") }
+    }
+    static var corrections: Corrections {
+        get { Corrections(UserDefaults.standard.dictionary(forKey: "corrections") as? [String: String] ?? [:]) }
+        set { UserDefaults.standard.set(newValue.words, forKey: "corrections") }
+    }
     static var hotkey: Hotkey {
         get { UserDefaults.standard.string(forKey: "hotkey").flatMap(Hotkey.init) ?? .rightOption }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "hotkey") }

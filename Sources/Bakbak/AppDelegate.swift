@@ -136,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.log.notice("transcribed \(Double(audio.count) / SpeechModel.sampleRate, format: .fixed(precision: 1)) s in \(ms, format: .fixed(precision: 0)) ms")
                 switch result {
                 case .success(let text):
-                    self.transcript = text
+                    self.transcript = Settings.hindiInLatinLetters ? text.map(inLatinLetters) : text
                     self.handle(.transcribed(id: id))
                 case .failure(let error):
                     guard self.machine.state == .transcribing(id: id) else { return }
@@ -194,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for language in Language.allCases {
             add(language.title, #selector(chooseLanguage), to: menu, value: language.rawValue, on: language == Settings.language)
         }
+        add("Write Hindi in English letters", #selector(toggleLatinLetters), to: menu, on: Settings.hindiInLatinLetters)
         menu.addItem(.separator())
         if !lastTranscript.isEmpty {
             let preview = lastTranscript.count > 50 ? lastTranscript.prefix(50) + "…" : lastTranscript[...]
@@ -225,6 +226,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Settings.language = language
         loadModel()
     }
+
+    @objc private func toggleLatinLetters() { Settings.hindiInLatinLetters.toggle() }
 
     @objc private func chooseHotkey(_ item: NSMenuItem) {
         guard let hotkey = (item.representedObject as? String).flatMap(Hotkey.init) else { return }

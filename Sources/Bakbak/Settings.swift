@@ -36,6 +36,10 @@ enum Settings {
         get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init) ?? .automatic }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "language") }
     }
+    static var hindiInLatinLetters: Bool {
+        get { UserDefaults.standard.object(forKey: "hindiInLatinLetters") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "hindiInLatinLetters") }
+    }
     static var hotkey: Hotkey {
         get { UserDefaults.standard.string(forKey: "hotkey").flatMap(Hotkey.init) ?? .rightOption }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "hotkey") }

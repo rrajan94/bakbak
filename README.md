@@ -9,6 +9,7 @@ It's an early version that I built for my own Mac. There is no download, so you 
 ## What it does
 
 - Picks the language for each dictation. You can also lock it to English, or to Hindi and Hinglish.
+- Writes Hindi in English letters ("main bhi aa raha hoon"), or in Devanagari if you prefer.
 - Puts your clipboard back after pasting, including images and files.
 - Doesn't paste into password fields.
 - Keeps the last transcript in the menu, in case a paste fails.
@@ -57,8 +58,8 @@ Measured on an Apple M6 with 32 GB of memory:
 
 ## Known problems
 
-- Hindi comes out in Devanagari, and so do some English words in a Hindi sentence.
-- Very short phrases can land in the wrong language. "Me too" sometimes becomes "मी तो", and a quick "मैं भी" can become "Maybe". If you only speak English, choose "English only".
+- Hindi in English letters has no single correct spelling, and English words that aren't on Bakbak's list can look odd. You can add words in [`LatinWords.swift`](Sources/BakbakCore/LatinWords.swift).
+- Very short phrases can land in the wrong language. "Me too" sometimes becomes "mi to", and a quick "main bhi" can become "Maybe". If you only speak English, choose "English only".
 - Technical words are hit and miss. "Webhook" came out as "backbook" in one test.
 - A long dictation isn't saved anywhere until it has been transcribed, so a crash would lose it.
 
@@ -87,7 +88,6 @@ Run `scripts/setup.sh` before these if you haven't built the app yet. Recordings
 ## Planned
 
 - A personal dictionary for names and technical words
-- Hinglish in the English alphabet
 - Meeting transcripts with speaker labels
 
 ## Credits

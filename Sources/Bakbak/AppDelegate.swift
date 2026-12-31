@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let log = Logger(subsystem: "local.bakbak", category: "timing")
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private lazy var icon = MenuBarIcon(statusItem.button)
     private let recorder = Recorder()
     private let transcriber = Transcriber(modelFolder: Bundle.main.resourcePath ?? ".")
     private let paster = Paster()
@@ -25,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var modelError: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Bakbak")
+        icon.isListening = false // creates the icon
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -80,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func handle(_ event: DictationMachine.Event) {
         let action = machine.handle(event)
         hotkeys.setSwallowsEscape(machine.state != .idle)
+        if case .recording = machine.state {} else { icon.isListening = false }
         if action != .none && action != .startRecording {
             releaseTimer?.invalidate()
             releaseTimer = nil
@@ -119,7 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     guard let self else { return }
                     self.log.notice("microphone started in \(ms, format: .fixed(precision: 0)) ms")
                     // Only now is the microphone really on.
-                    if self.machine.state == recording { self.indicator.show(.recording) }
+                    if self.machine.state == recording {
+                        self.indicator.show(.recording)
+                        self.icon.isListening = true
+                    }
                 }
             },
             onFailure: { [weak self] message in

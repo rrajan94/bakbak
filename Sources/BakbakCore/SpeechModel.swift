@@ -23,14 +23,13 @@ public final class SpeechModel {
     deinit { tinyasr_free(models) }
 
     /// `audio`: 16 kHz mono samples. Returns "" when there is no speech.
-    /// `greedy` is a simpler search: less accurate, but it often hears short phrases that the normal one misses.
-    public func transcribe(_ audio: [Float], language: String, greedy: Bool = false) throws -> String {
+    public func transcribe(_ audio: [Float], language: String) throws -> String {
         struct Word: Decodable {
             let text: String
             let join: Bool? // true: no space before this word
         }
         var err = [CChar](repeating: 0, count: 512)
-        guard let file = tinyasr_file_new(models, language, greedy ? 1 : 0, &err, err.count) else {
+        guard let file = tinyasr_file_new(models, language, 0, &err, err.count) else {
             throw SpeechError(message: String(cString: err))
         }
         defer { tinyasr_file_free(file) }

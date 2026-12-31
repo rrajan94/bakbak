@@ -27,11 +27,17 @@ func isHindi(_ hindiPackText: String) -> Bool {
     hindiPackText.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) }
 }
 
-/// Chooses between the packs when the Hindi pack's normal search found no Hindi. `hindi` may be a greedy retry, which
-/// sometimes invents Hindi words, so a full English phrase wins over it. Otherwise "मैं भी" would become "Maybe".
+/// Chooses between the packs when the Hindi pack's first try found no Hindi. Short Hindi can sound like English
+/// ("मैं भी" and "Maybe"), so Hindi from a retry wins unless the English pack heard a full phrase.
 func choose(hindi: String, english: String) -> String {
     if isHindi(hindi) && english.split(separator: " ").count < 3 { return hindi }
+    // The English pack often ends short phrases with "...". If both packs heard the same words, avoid that.
+    if english.hasSuffix("...") && words(hindi) == words(english) { return hindi }
     return english.isEmpty ? hindi : english
+}
+
+private func words(_ text: String) -> [Substring] {
+    text.lowercased().split { !$0.isLetter && !$0.isNumber }
 }
 
 /// Runs all model work on one background queue, with one language pack in memory at a time.
@@ -73,15 +79,18 @@ public final class Transcriber {
         var hindi = try run(.hindi, audio)
         if isHindi(hindi) { return hindi }
         log.notice("Hindi pack: \(hindi.isEmpty ? "nothing" : "Latin letters only", privacy: .public)")
-        if hindi.isEmpty { hindi = try run(.hindi, audio, greedy: true) }
+        // The pack sometimes misses a short phrase only because of where its 40 ms steps fall, so move them.
+        for skipped in [320, 640] where hindi.isEmpty && audio.count > skipped { // 20 and 40 ms
+            hindi = try run(.hindi, Array(audio.dropFirst(skipped)))
+        }
         if language == .hindi { return hindi }
         return choose(hindi: hindi, english: try run(.english, audio))
     }
 
-    private func run(_ pack: Pack, _ audio: [Float], greedy: Bool = false) throws -> String {
+    private func run(_ pack: Pack, _ audio: [Float]) throws -> String {
         // Without a pause at the end, the English pack often ends short phrases with "..." instead of a full stop.
         let pause = pack == .english ? [Float](repeating: 0, count: 16_000) : []
-        return try model(for: pack).transcribe(audio + pause, language: pack.code, greedy: greedy)
+        return try model(for: pack).transcribe(audio + pause, language: pack.code)
     }
 
     private func model(for pack: Pack) throws -> SpeechModel {

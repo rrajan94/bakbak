@@ -18,6 +18,11 @@ struct LanguageTests {
         #expect(choose(hindi: "Done.", english: "") == "Done.")
     }
 
+    @Test func finishedPhraseDoesNotTrailOff() {
+        #expect(choose(hindi: "Maybe.", english: "Maybe...") == "Maybe.")
+        #expect(choose(hindi: "Baby.", english: "Maybe...") == "Maybe...")
+    }
+
     @Test func latinOrNothingMeansTryEnglish() {
         #expect(!isHindi("Thanks for your help at 8:30."))
         #expect(!isHindi(""))

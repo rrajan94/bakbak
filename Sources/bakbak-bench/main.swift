@@ -1,5 +1,5 @@
 // Phase 0 benchmark: records numbered clips and transcribes them with each TinyASR pack.
-// Run from the repository root. See CLAUDE.md for commands.
+// Run from the repository root. See README.md for commands.
 import AVFoundation
 import BakbakCore
 

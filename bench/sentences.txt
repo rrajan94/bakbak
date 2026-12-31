@@ -18,3 +18,23 @@ Technical|We store the LangGraph checkpoints in Postgres and cache the sessions 
 Technical|The webhook returns a 502 when the payload is larger than one megabyte.
 Technical|Add an index on the user ID column and run the migration in staging first.
 Technical|I moved the Kafka consumer into its own service, added a retry queue with exponential backoff, and wired the webhook to FastAPI, but the Docker build still fails in the CI pipeline, so let's debug that tomorrow before we merge the pull request.
+Short Hindi|मैं भी
+Short Hindi|मैं भी आ रहा हूँ
+Short Hindi|मुझे भी
+Short Hindi|हम भी
+Short Hindi|हाँ
+Short Hindi|नहीं
+Short Hindi|ठीक है
+Short Hindi|अच्छा
+Short Hindi|कब
+Short Hindi|हो गया
+Short Hindi|कम करो
+Short Hindi|बस
+Short English|Maybe
+Short English|Maybe later
+Short English|Yes
+Short English|Okay, thanks
+Short English|Call me
+Short English|Not now
+Short English|Done
+Short English|Let me check

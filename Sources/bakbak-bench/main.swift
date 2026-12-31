@@ -70,7 +70,8 @@ func record(only: Int?) {
         AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1,
         AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
     ]
-    let pending = loadSentences().filter { sentence in
+    let sentences = loadSentences()
+    let pending = sentences.filter { sentence in
         if let only { return sentence.number == only }
         return !FileManager.default.fileExists(atPath: clipURL(sentence.number).path)
     }
@@ -78,7 +79,7 @@ func record(only: Int?) {
 
     for sentence in pending {
         while true {
-            print("\n[\(sentence.number)/20] \(sentence.category)\n\n    \(sentence.text)\n")
+            print("\n[\(sentence.number)/\(sentences.count)] \(sentence.category)\n\n    \(sentence.text)\n")
             print("Enter to start (q to quit): ", terminator: "")
             guard let line = readLine(), line != "q" else { return }
 
@@ -221,7 +222,7 @@ func run() {
     let notes = previousNotes()
 
     var out = "# Phase 0 results\n\n"
-    out += "\(results[0].clips.count) of \(sentences.count) clips. Pass mark: 16 of 20 needing little or no editing. "
+    out += "\(results[0].clips.count) of \(sentences.count) clips. Pass mark for clips 1 to 20: 16 needing little or no editing. "
     out += "Judge English and Technical on the English line, Hindi and Hinglish on a Hindi line.\n\n"
     out += "| Pack | Load | Slowest clip | Peak memory |\n|---|---|---|---|\n"
     for (config, result) in zip(configs, results) {

@@ -1,3 +1,5 @@
+<img src="icon/icon.png" width="128" alt="Bakbak icon: a speech bubble shaped like a talking mouth">
+
 # Bakbak
 
 Bakbak is a dictation app for the macOS menu bar. Hold Right Option, speak, let go, and the text is pasted into whatever text box you were in. It handles English, Hindi and Hinglish, and all of it runs on your Mac.
@@ -84,6 +86,7 @@ Run `scripts/setup.sh` before these if you haven't built the app yet. Recordings
 | `Sources/Bakbak` | The app: hotkey, microphone, pasting, menu |
 | `Sources/BakbakCore` | Logic that can be tested without a Mac's hardware, and the TinyASR wrapper |
 | `Sources/bakbak-bench` | The recording and benchmark tool |
+| `icon` | The app icon, and the Swift script that draws it |
 
 ## Planned
 

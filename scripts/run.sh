@@ -30,6 +30,7 @@ pkill -x Bakbak && sleep 0.5 || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
+cp icon/AppIcon.icns "$APP/Contents/Resources/"
 cp vendor/models/{en-ru-uk.tzf,hi-mr-ur.tzf,silero_vad.onnx} vendor/tinyasr/LICENSE "$APP/Contents/Resources/"
 cp "$BIN" "$APP/Contents/MacOS/Bakbak"
 strip -x "$APP/Contents/MacOS/Bakbak" 2>/dev/null

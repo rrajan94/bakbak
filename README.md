@@ -34,7 +34,7 @@ cd bakbak
 scripts/run.sh
 ```
 
-The first run fetches [TinyASR](https://github.com/dkaraush/tinyasr) at a pinned commit and builds it. The script then builds Bakbak, installs it to `~/Applications/Bakbak.app` and opens it. macOS will ask for two permissions:
+The first run fetches [TinyASR](https://github.com/dkaraush/tinyasr) at a pinned commit and builds it. The script then builds Bakbak, installs it to `/Applications/Bakbak.app` and opens it. macOS will ask for two permissions:
 
 1. Microphone, to hear you.
 2. Accessibility, to notice the hotkey and paste the text.

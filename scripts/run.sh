@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds Bakbak, signs it with a certificate that exists only on this Mac, installs it in ~/Applications and opens it.
+# Builds Bakbak, signs it with a certificate that exists only on this Mac, installs it in /Applications and opens it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f vendor/tinyasr/target/release/libtinyasr.a ] || scripts/setup.sh
 
-APP="$HOME/Applications/Bakbak.app" # outside Documents, so macOS doesn't ask for folder access
+APP="/Applications/Bakbak.app" # where Raycast, Spotlight and other launchers look
 SIGNING="$HOME/Library/Application Support/Bakbak Signing"
 KEYCHAIN="$SIGNING/signing.keychain-db"
 PASSWORD=bakbak # protects a key that is trusted by nothing except this app's own permissions

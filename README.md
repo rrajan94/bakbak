@@ -93,3 +93,7 @@ Run `scripts/setup.sh` before these if you haven't built the app yet. Recordings
 ## Credits
 
 Speech recognition is by [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0), with [Silero VAD](https://github.com/snakers4/silero-vad) to detect speech.
+
+## License
+
+[MIT](LICENSE). TinyASR and the speech models are downloaded separately and keep their own licenses.

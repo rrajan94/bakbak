@@ -13,7 +13,6 @@ public struct DictationMachine {
         case keyUp(at: TimeInterval)
         case cancel   // Esc
         case otherKey // pressed while the hotkey is held: the user is typing a shortcut, not dictating
-        case timeLimit
         case failed
         case transcribed(id: Int)
     }
@@ -57,7 +56,7 @@ public struct DictationMachine {
         case (.recording(let since), .keyUp(let time)) where time - since < Self.minimumHold:
             state = .idle
             return .discardRecording
-        case (.recording, .keyUp), (.recording, .timeLimit):
+        case (.recording, .keyUp):
             lastID += 1
             state = .transcribing(id: lastID)
             return .transcribe(id: lastID)

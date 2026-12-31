@@ -27,6 +27,16 @@ final class HotkeyMonitor {
     /// While dictating, Esc cancels and must not also reach the active app.
     func setSwallowsEscape(_ value: Bool) { shared.withLock { $0.swallowsEscape = value } }
 
+    /// Asks the system directly, without relying on having received every event.
+    func isKeyDown() -> Bool {
+        CGEventSource.keyState(.combinedSessionState, key: shared.withLock { $0.hotkey.keyCode })
+    }
+    /// Acts as if the hotkey was released now, unless a release already arrived.
+    func release() {
+        let wasHeld = shared.withLock { state in defer { state.held = false }; return state.held }
+        if wasHeld { send(.up(ProcessInfo.processInfo.systemUptime)) }
+    }
+
     /// Needs Accessibility permission. Returns false without it.
     func start() -> Bool {
         if tap != nil { return true }
@@ -82,7 +92,7 @@ final class HotkeyMonitor {
             if swallow { return nil }
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // A release may have been missed while the tap was off.
-            if shared.withLock({ state in defer { state.held = false }; return state.held }) { send(.up(now)) }
+            release()
             if AXIsProcessTrusted(), let tap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             } else {

@@ -34,10 +34,10 @@ struct DictationMachineTests {
         #expect(machine.handle(.transcribed(id: 2)) == .deliver)
     }
 
-    @Test mutating func timeLimitTranscribesOnce() {
+    @Test mutating func longRecordingTranscribesOnce() {
         _ = machine.handle(.keyDown(at: 10))
-        #expect(machine.handle(.timeLimit) == .transcribe(id: 1))
-        #expect(machine.handle(.keyUp(at: 400)) == .none)
+        #expect(machine.handle(.keyUp(at: 4000)) == .transcribe(id: 1))
+        #expect(machine.handle(.keyUp(at: 4001)) == .none) // a late or repeated release
         #expect(machine.handle(.transcribed(id: 1)) == .deliver)
     }
 
@@ -56,13 +56,6 @@ struct DictationMachineTests {
         _ = machine.handle(.keyUp(at: 12))
         _ = machine.handle(.keyDown(at: 12.1))
         _ = machine.handle(.keyUp(at: 12.2))
-        _ = machine.handle(.transcribed(id: 1))
-        #expect(machine.takeWaitingPress() == false)
-    }
-
-    @Test mutating func keyStuckAtTheTimeLimitDoesNotRestart() {
-        _ = machine.handle(.keyDown(at: 10))
-        _ = machine.handle(.timeLimit)
         _ = machine.handle(.transcribed(id: 1))
         #expect(machine.takeWaitingPress() == false)
     }

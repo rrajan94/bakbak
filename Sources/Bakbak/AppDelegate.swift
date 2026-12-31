@@ -6,7 +6,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Measurements only. Never log what the user said.
     private let log = Logger(subsystem: "local.bakbak", category: "timing")
     /// Stops a stuck key from recording forever.
-    private let longestRecording: TimeInterval = 300
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let recorder = Recorder()
@@ -17,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var hotkeys = HotkeyMonitor(hotkey: Settings.hotkey) { [weak self] in self?.receive($0) }
 
     private var machine = DictationMachine()
-    private var limitTimer: Timer?
+    private var releaseTimer: Timer?
     private var releasedAt: TimeInterval = 0
     private var transcript: String? // waiting for the machine to say whether to deliver it
     private var lastTranscript = "" // in memory only
@@ -80,8 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let action = machine.handle(event)
         hotkeys.setSwallowsEscape(machine.state != .idle)
         if action != .none && action != .startRecording {
-            limitTimer?.invalidate()
-            limitTimer = nil
+            releaseTimer?.invalidate()
+            releaseTimer = nil
         }
         switch action {
         case .none: break
@@ -99,9 +98,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startRecording() {
         let recording = machine.state
-        limitTimer = Timer.scheduledTimer(withTimeInterval: longestRecording, repeats: false) { [weak self] _ in
-            self?.releasedAt = ProcessInfo.processInfo.systemUptime
-            self?.handle(.timeLimit)
+        // Recordings have no length limit, so a missed release must not leave the microphone on.
+        var seenDown = false
+        releaseTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            if self.hotkeys.isKeyDown() {
+                if !seenDown { self.log.notice("key check works") }
+                seenDown = true
+            } else if seenDown { // otherwise this check can't see the key, so don't trust it
+                self.log.notice("key release was missed")
+                self.hotkeys.release()
+            }
         }
         recorder.start(
             onStart: { [weak self] ms in

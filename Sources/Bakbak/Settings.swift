@@ -1,4 +1,5 @@
 import BakbakCore
+import CoreGraphics
 import Foundation
 
 enum Hotkey: String, CaseIterable {
@@ -18,6 +19,14 @@ enum Hotkey: String, CaseIterable {
         case .rightOption: 0x40
         case .rightCommand: 0x10
         case .fn: 0x80_0000
+        }
+    }
+
+    var keyCode: CGKeyCode {
+        switch self {
+        case .rightOption: 61
+        case .rightCommand: 54
+        case .fn: 63
         }
     }
 }

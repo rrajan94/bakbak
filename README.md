@@ -12,7 +12,7 @@ It's an early version that I built for my own Mac. There is no download, so you 
 
 - Picks the language for each dictation. You can also lock it to English, or to Hindi and Hinglish.
 - Writes Hindi in English letters ("main bhi aa raha hoon"), or in Devanagari if you prefer.
-- Remembers your corrections. If it gets a word wrong, choose "Correct last dictation…" in the menu, and it writes the right word next time.
+- Remembers your corrections. If it gets a word wrong, choose "Correct last dictation…" in the menu, and it writes the right word next time. It also listens for that word from then on, which helps with names and technical terms.
 - Turns spoken lists into real ones. Try "Number one, fix the bug. Number two, update the docs" or "I need the following things: milk, eggs and bread". You can switch this off in the menu.
 - Puts your clipboard back after pasting, including images and files.
 - Doesn't paste into password fields.

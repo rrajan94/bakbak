@@ -132,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func transcribe(_ audio: [Float], id: Int) {
         let started = ProcessInfo.processInfo.systemUptime
-        transcriber.transcribe(audio) { [weak self] result in
+        transcriber.transcribe(audio, hints: Settings.corrections.hints) { [weak self] result in
             let ms = (ProcessInfo.processInfo.systemUptime - started) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }

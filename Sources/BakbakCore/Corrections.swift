@@ -13,6 +13,9 @@ public struct Corrections: Equatable {
     /// What was heard, in lowercase, and what to write instead.
     public private(set) var words: [String: String]
 
+    /// The corrected words, for the speech model to listen for.
+    public var hints: [String] { Set(words.values).sorted() }
+
     public init(_ words: [String: String] = [:]) { self.words = words }
 
     public func apply(to text: String) -> String {

@@ -50,6 +50,10 @@ struct CorrectionsTests {
         #expect(corrections.words.isEmpty)
     }
 
+    @Test func eachCorrectedWordIsOneHint() {
+        #expect(Corrections(["backbook": "webhook", "web work": "webhook", "cubanitis": "Kubernetes"]).hints == ["Kubernetes", "webhook"])
+    }
+
     @Test func capitalLettersCanBeCorrected() {
         var corrections = Corrections()
         teach(&corrections, heard: "Haan theek hai", edited: "haan theek hai")

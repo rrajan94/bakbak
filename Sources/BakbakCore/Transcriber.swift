@@ -67,32 +67,32 @@ public final class Transcriber {
     }
 
     /// The result is nil for silence, and "" when there was sound but no recognisable speech.
-    public func transcribe(_ audio: [Float], completion: @escaping (Result<String?, Error>) -> Void) {
+    public func transcribe(_ audio: [Float], hints: [String] = [], completion: @escaping (Result<String?, Error>) -> Void) {
         queue.async { [self] in
             if isSilent(audio) { return completion(.success(nil)) }
-            completion(Result { try text(for: audio) })
+            completion(Result { try text(for: audio, hints) })
             // Be ready for the next dictation. This happens after the text is delivered, so nobody waits for it.
             if language == .automatic { _ = try? model(for: .hindi) }
         }
     }
 
-    private func text(for audio: [Float]) throws -> String {
-        if language == .english { return try run(.english, audio) }
-        var hindi = try run(.hindi, audio)
+    private func text(for audio: [Float], _ hints: [String]) throws -> String {
+        if language == .english { return try run(.english, audio, hints) }
+        var hindi = try run(.hindi, audio, hints)
         if isHindi(hindi) { return hindi }
         log.notice("Hindi pack: \(hindi.isEmpty ? "nothing" : "Latin letters only", privacy: .public)")
         // The pack sometimes misses a short phrase only because of where its 40 ms steps fall, so move them.
         for skipped in [320, 640] where hindi.isEmpty && audio.count > skipped { // 20 and 40 ms
-            hindi = try run(.hindi, Array(audio.dropFirst(skipped)))
+            hindi = try run(.hindi, Array(audio.dropFirst(skipped)), hints)
         }
         if language == .hindi { return hindi }
-        return choose(hindi: hindi, english: try run(.english, audio))
+        return choose(hindi: hindi, english: try run(.english, audio, hints))
     }
 
-    private func run(_ pack: Pack, _ audio: [Float]) throws -> String {
+    private func run(_ pack: Pack, _ audio: [Float], _ hints: [String]) throws -> String {
         // Without a pause at the end, the English pack often ends short phrases with "..." instead of a full stop.
         let pause = pack == .english ? [Float](repeating: 0, count: 16_000) : []
-        return try model(for: pack).transcribe(audio + pause, language: pack.code)
+        return try model(for: pack).transcribe(audio + pause, language: pack.code, hints: hints)
     }
 
     private func model(for pack: Pack) throws -> SpeechModel {

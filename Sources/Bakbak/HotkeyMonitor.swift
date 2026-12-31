@@ -28,8 +28,15 @@ final class HotkeyMonitor {
     func setSwallowsEscape(_ value: Bool) { shared.withLock { $0.swallowsEscape = value } }
 
     /// Asks the system directly, without relying on having received every event.
-    func isKeyDown() -> Bool {
-        CGEventSource.keyState(.combinedSessionState, key: shared.withLock { $0.hotkey.keyCode })
+    /// Which source can see a modifier key varies, so this returns every source that says it is down.
+    func sourcesSeeingKeyDown() -> [String] {
+        let hotkey = shared.withLock { $0.hotkey }
+        var sources: [String] = []
+        for (name, state) in [("hardware", CGEventSourceStateID.hidSystemState), ("session", .combinedSessionState)] {
+            if CGEventSource.keyState(state, key: hotkey.keyCode) { sources.append(name + " key") }
+            if CGEventSource.flagsState(state).contains(hotkey.modifier) { sources.append(name + " modifier") }
+        }
+        return sources
     }
     /// Acts as if the hotkey was released now, unless a release already arrived.
     func release() {

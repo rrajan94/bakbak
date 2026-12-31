@@ -102,8 +102,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var seenDown = false
         releaseTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if self.hotkeys.isKeyDown() {
-                if !seenDown { self.log.notice("key check works") }
+            let sources = self.hotkeys.sourcesSeeingKeyDown()
+            if !sources.isEmpty {
+                if !seenDown { self.log.notice("key check works: \(sources.joined(separator: ", "), privacy: .public)") }
                 seenDown = true
             } else if seenDown { // otherwise this check can't see the key, so don't trust it
                 self.log.notice("key release was missed")

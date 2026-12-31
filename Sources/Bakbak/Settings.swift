@@ -22,6 +22,15 @@ enum Hotkey: String, CaseIterable {
         }
     }
 
+    /// The left or right key.
+    var modifier: CGEventFlags {
+        switch self {
+        case .rightOption: .maskAlternate
+        case .rightCommand: .maskCommand
+        case .fn: .maskSecondaryFn
+        }
+    }
+
     var keyCode: CGKeyCode {
         switch self {
         case .rightOption: 61

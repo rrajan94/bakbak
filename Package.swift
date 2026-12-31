@@ -6,10 +6,13 @@ let package = Package(
     platforms: [.macOS("14.4")],
     targets: [
         .systemLibrary(name: "CTinyASR"),
-        .executableTarget(
-            name: "bakbak-bench",
+        .target(
+            name: "BakbakCore",
             dependencies: ["CTinyASR"],
             linkerSettings: [.unsafeFlags(["-L\(Context.packageDirectory)/vendor/tinyasr/target/release"])]
         ),
+        .executableTarget(name: "Bakbak", dependencies: ["BakbakCore"]),
+        .executableTarget(name: "bakbak-bench", dependencies: ["BakbakCore"]),
+        .testTarget(name: "BakbakCoreTests", dependencies: ["BakbakCore"]),
     ]
 )

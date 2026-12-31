@@ -1,7 +1,7 @@
 // Phase 0 benchmark: records numbered clips and transcribes them with each TinyASR pack.
 // Run from the repository root. See CLAUDE.md for commands.
 import AVFoundation
-import CTinyASR
+import BakbakCore
 
 struct Sentence {
     let number: Int, category: String, text: String
@@ -48,28 +48,9 @@ func loadSentences() -> [Sentence] {
     }
 }
 
-func performanceCores() -> UInt32 {
-    var count: Int32 = 1
-    var size = MemoryLayout<Int32>.size
-    sysctlbyname("hw.perflevel0.physicalcpu", &count, &size, nil, 0)
-    return UInt32(max(count, 1))
-}
-
 func elapsedMs(_ body: () -> Void) -> Double {
     let duration = ContinuousClock().measure(body)
     return duration / .milliseconds(1)
-}
-
-/// Peak physical footprint: the figure Activity Monitor calls "Memory".
-func peakFootprintMB() -> Double {
-    var info = rusage_info_v4()
-    let status = withUnsafeMutablePointer(to: &info) {
-        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-            proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
-        }
-    }
-    guard status == 0 else { fail("could not read memory usage") }
-    return Double(info.ri_lifetime_max_phys_footprint) / 1_048_576
 }
 
 // MARK: - record
@@ -138,47 +119,28 @@ func readClip(_ url: URL) -> [Float] {
     }
 }
 
-struct Word: Decodable {
-    let text: String
-    let join: Bool? // true: no space before this word
-}
-
-func transcribe(_ models: OpaquePointer, _ lang: String, _ audio: [Float]) -> String {
-    var err = [CChar](repeating: 0, count: 512)
-    guard let file = tinyasr_file_new(models, lang, 0, &err, err.count) else { fail(String(cString: err)) }
-    defer { tinyasr_file_free(file) }
-    tinyasr_file_push(file, audio, audio.count)
-    tinyasr_file_finish(file)
-    var text = ""
-    while let json = tinyasr_file_next(file) {
-        guard let words = try? JSONDecoder().decode([Word].self, from: Data(String(cString: json).utf8)) else {
-            fail("unexpected TinyASR output: \(String(cString: json))")
-        }
-        for word in words {
-            if !text.isEmpty && word.join != true { text += " " }
-            text += word.text
-        }
-    }
-    return text
-}
-
 /// One pack per process, so that peak memory belongs to that pack alone.
 func worker(pack: String, lang: String) {
-    var err = [CChar](repeating: 0, count: 512)
-    var models: OpaquePointer?
+    let threads = env["BENCH_THREADS"].flatMap(UInt32.init) ?? SpeechModel.performanceCores()
+    var loaded: SpeechModel?
     let loadMs = elapsedMs {
-        models = tinyasr_load_file("vendor/models/\(pack).tzf", "vendor/models/silero_vad.onnx", &err, err.count)
+        do {
+            loaded = try SpeechModel(packPath: "vendor/models/\(pack).tzf", vadPath: "vendor/models/silero_vad.onnx", threads: threads)
+        } catch {
+            fail("\(error.localizedDescription). Run scripts/setup.sh first.")
+        }
     }
-    guard let models else { fail("\(String(cString: err)). Run scripts/setup.sh first.") }
-    tinyasr_set_threads(models, env["BENCH_THREADS"].flatMap(UInt32.init) ?? performanceCores())
+    let model = loaded!
 
     let clips = loadSentences().filter { FileManager.default.fileExists(atPath: clipURL($0.number).path) }.map { sentence in
         let audio = readClip(clipURL(sentence.number))
         var text = ""
-        let ms = elapsedMs { text = transcribe(models, lang, audio) }
+        let ms = elapsedMs {
+            do { text = try model.transcribe(audio, language: lang) } catch { fail(error.localizedDescription) }
+        }
         return ClipResult(clip: sentence.number, seconds: Double(audio.count) / 16_000, ms: ms, text: text)
     }
-    let result = WorkerResult(loadMs: loadMs, peakMB: peakFootprintMB(), clips: clips)
+    let result = WorkerResult(loadMs: loadMs, peakMB: memoryFootprintMB().peak, clips: clips)
     FileHandle.standardOutput.write(try! JSONEncoder().encode(result))
 }
 

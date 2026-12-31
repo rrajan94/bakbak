@@ -27,12 +27,14 @@ func isHindi(_ hindiPackText: String) -> Bool {
     hindiPackText.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) }
 }
 
-/// Chooses between the packs when the Hindi pack's first try found no Hindi. Short Hindi can sound like English
-/// ("मैं भी" and "Maybe"), so Hindi from a retry wins unless the English pack heard a full phrase.
+/// Chooses between the packs when the Hindi pack's first try found no Hindi. Hindi from a retry fills in
+/// when the English pack heard nothing, but it must not replace real English: "Me too" can come back as "मी तो".
+/// The exception is a short "Maybe...", which is usually "मैं भी".
 func choose(hindi: String, english: String) -> String {
-    if isHindi(hindi) && english.split(separator: " ").count < 3 { return hindi }
+    let heard = words(english)
+    if isHindi(hindi) && heard.first == "maybe" && heard.count < 3 { return hindi }
     // The English pack often ends short phrases with "...". If both packs heard the same words, avoid that.
-    if english.hasSuffix("...") && words(hindi) == words(english) { return hindi }
+    if english.hasSuffix("...") && words(hindi) == heard { return hindi }
     return english.isEmpty ? hindi : english
 }
 

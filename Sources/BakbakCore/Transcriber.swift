@@ -68,7 +68,9 @@ public final class Transcriber {
     }
 
     private func run(_ pack: Pack, _ audio: [Float]) throws -> String {
-        try model(for: pack).transcribe(audio, language: pack.code)
+        // Without a pause at the end, the English pack often ends short phrases with "..." instead of a full stop.
+        let pause = pack == .english ? [Float](repeating: 0, count: 16_000) : []
+        return try model(for: pack).transcribe(audio + pause, language: pack.code)
     }
 
     private func model(for pack: Pack) throws -> SpeechModel {

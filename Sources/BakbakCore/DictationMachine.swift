@@ -11,7 +11,8 @@ public struct DictationMachine {
     public enum Event {
         case keyDown(at: TimeInterval)
         case keyUp(at: TimeInterval)
-        case cancel // Esc, or another key pressed while the hotkey is held (the user is typing a shortcut)
+        case cancel   // Esc
+        case otherKey // pressed while the hotkey is held: the user is typing a shortcut, not dictating
         case timeLimit
         case failed
         case transcribed(id: Int)
@@ -31,10 +32,24 @@ public struct DictationMachine {
 
     public private(set) var state = State.idle
     private var lastID = 0
+    private var pressWaiting = false
 
     public init() {}
 
+    /// True once if the hotkey was pressed during transcription and is still held. Ask after delivering the
+    /// result, then send `keyDown`, so the next sentence isn't lost.
+    public mutating func takeWaitingPress() -> Bool {
+        guard state == .idle else { return false }
+        defer { pressWaiting = false }
+        return pressWaiting
+    }
+
     public mutating func handle(_ event: Event) -> Action {
+        switch event {
+        case .keyDown: if case .transcribing = state { pressWaiting = true }
+        case .keyUp, .cancel, .otherKey: pressWaiting = false
+        default: break
+        }
         switch (state, event) {
         case (.idle, .keyDown(let time)):
             state = .recording(since: time)
@@ -46,7 +61,7 @@ public struct DictationMachine {
             lastID += 1
             state = .transcribing(id: lastID)
             return .transcribe(id: lastID)
-        case (.recording, .cancel), (.recording, .failed):
+        case (.recording, .cancel), (.recording, .otherKey), (.recording, .failed):
             state = .idle
             return .discardRecording
         case (.transcribing, .cancel), (.transcribing, .failed):

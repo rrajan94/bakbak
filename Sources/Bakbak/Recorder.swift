@@ -13,7 +13,7 @@ final class Recorder {
     func start(onStart: @escaping (Double) -> Void, onFailure: @escaping (String) -> Void) {
         let asked = ProcessInfo.processInfo.systemUptime
         control.async { [self] in
-            callbacks.sync { samples = [] }
+            _ = close() // in case an earlier recording is still finishing
             var format = AudioStreamBasicDescription(
                 mSampleRate: SpeechModel.sampleRate, mFormatID: kAudioFormatLinearPCM,
                 mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,

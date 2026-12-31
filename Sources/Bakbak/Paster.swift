@@ -4,40 +4,54 @@ import Carbon.HIToolbox
 
 /// Pastes into the active text box with Cmd+V. Main thread only.
 final class Paster {
-    enum Outcome { case pasted, passwordField, notPasted }
+    enum Outcome {
+        case pasted, passwordField, notPasted
+        case interrupted // settled before any app read the text
+    }
 
     private var pending: (() -> Void)?
 
-    /// `onRead` runs when an app takes the text, `completion` once the clipboard is restored.
+    /// Gives the clipboard back now, if a paste is still holding it.
+    func settle() { pending?() }
+
+    /// `onRead` runs when an app takes the text. `completion` runs once, with what happened.
     func paste(_ text: String, onRead: @escaping () -> Void, completion: @escaping (Outcome) -> Void) {
-        pending?() // never save our own text as the user's clipboard
+        settle() // never save our own text as the user's clipboard
         guard !isPasswordField() else { return completion(.passwordField) }
         guard AXIsProcessTrusted(),
               let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
         else { return completion(.notPasted) }
 
-        var finish: ((Outcome) -> Void)?
+        var wasRead = false
+        var report: ((Outcome) -> Void)? = completion
+        var giveBack: (() -> Void)?
         let loan = ClipboardLoan(text) {
+            wasRead = true
             onRead()
             // Some apps read twice, so leave the text there for a moment.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { finish?(.pasted) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { giveBack?() }
         }
-        finish = { [weak self] outcome in
-            finish = nil
+        giveBack = { [weak self] in
+            giveBack = nil
             self?.pending = nil
             loan.restore()
-            completion(outcome)
+            report?(wasRead ? .pasted : .interrupted)
+            report = nil
         }
-        pending = { finish?(.pasted) }
+        pending = { giveBack?() }
 
         for event in [down, up] {
             event.flags = .maskCommand
             event.setIntegerValueField(.eventSourceUserData, value: HotkeyMonitor.ownEventMarker)
             event.post(tap: .cghidEventTap)
         }
-        // Nobody asked for the text: there was no text box to paste into.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { finish?(.notPasted) }
+        // Nobody has asked for the text, so there was probably no text box.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            if !wasRead { report?(.notPasted); report = nil }
+        }
+        // A frozen app may still act on our Cmd+V later. Restoring too soon would paste the user's old clipboard.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { giveBack?() }
     }
 
     /// Secure input covers browsers and Terminal, which don't always report their password fields.

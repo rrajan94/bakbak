@@ -3,7 +3,7 @@ import os
 
 /// Watches the keyboard on its own thread, so a busy main thread never delays the user's typing.
 final class HotkeyMonitor {
-    enum Event { case down(TimeInterval), up(TimeInterval), cancel, lostPermission }
+    enum Event { case down(TimeInterval), up(TimeInterval), escape, otherKey, lostPermission }
 
     /// Marks key presses that Bakbak posts itself.
     static let ownEventMarker: Int64 = 0x42414B
@@ -12,6 +12,7 @@ final class HotkeyMonitor {
         var hotkey: Hotkey
         var held = false
         var swallowsEscape = false
+        var escapeSwallowed = false // its repeats and release must not reach the active app either
     }
     private let shared: OSAllocatedUnfairLock<Shared>
     private let handler: (Event) -> Void // called on the main thread
@@ -29,7 +30,7 @@ final class HotkeyMonitor {
     /// Needs Accessibility permission. Returns false without it.
     func start() -> Bool {
         if tap != nil { return true }
-        let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue | 1 << CGEventType.keyDown.rawValue)
+        let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue | 1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, context in
@@ -62,13 +63,23 @@ final class HotkeyMonitor {
             }
             if let change { send(change ? .down(now) : .up(now)) }
         case .keyDown where event.getIntegerValueField(.eventSourceUserData) != Self.ownEventMarker:
-            let (held, swallowsEscape) = shared.withLock { ($0.held, $0.swallowsEscape) }
             let isEscape = event.getIntegerValueField(.keyboardEventKeycode) == 53
-            if isEscape && swallowsEscape {
-                send(.cancel)
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let (held, swallow) = shared.withLock { state in
+                if isEscape && !isRepeat { state.escapeSwallowed = state.swallowsEscape }
+                return (state.held, isEscape && state.escapeSwallowed)
+            }
+            if swallow {
+                if !isRepeat { send(.escape) }
                 return nil
             }
-            if held { send(.cancel) } // the hotkey is being used as a normal modifier
+            if held { send(.otherKey) }
+        case .keyUp where event.getIntegerValueField(.keyboardEventKeycode) == 53:
+            let swallow = shared.withLock { state in
+                defer { state.escapeSwallowed = false }
+                return state.escapeSwallowed
+            }
+            if swallow { return nil }
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // A release may have been missed while the tap was off.
             if shared.withLock({ state in defer { state.held = false }; return state.held }) { send(.up(now)) }

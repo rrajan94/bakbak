@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var releasedAt: TimeInterval = 0
     private var transcript: String? // waiting for the machine to say whether to deliver it
     private var lastTranscript = "" // in memory only
+    private var unpasted = ""       // failed to paste while the user was already dictating again
     private var modelError: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -33,8 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func startListening() {
-        if hotkeys.start() { hotkeys.resume() } else { setup.show() }
+        if hotkeys.start() {
+            hotkeys.resume()
+        } else {
+            indicator.show(.message("Can't watch the keyboard. Quit and reopen Bakbak."))
+        }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { paster.settle() }
 
     private func loadModel() {
         let language = Settings.language
@@ -60,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .up(let time):
             releasedAt = time
             handle(.keyUp(at: time))
-        case .cancel: handle(.cancel)
+        case .escape: handle(.cancel)
+        case .otherKey: handle(.otherKey)
         case .lostPermission:
             handle(.cancel)
             setup.refresh()
@@ -90,13 +98,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func startRecording() {
-        indicator.show(.recording)
+        let recording = machine.state
         limitTimer = Timer.scheduledTimer(withTimeInterval: longestRecording, repeats: false) { [weak self] _ in
             self?.releasedAt = ProcessInfo.processInfo.systemUptime
             self?.handle(.timeLimit)
         }
         recorder.start(
-            onStart: { [log] ms in log.notice("microphone started in \(ms, format: .fixed(precision: 0)) ms") },
+            onStart: { [weak self] ms in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.log.notice("microphone started in \(ms, format: .fixed(precision: 0)) ms")
+                    // Only now is the microphone really on.
+                    if self.machine.state == recording { self.indicator.show(.recording) }
+                }
+            },
             onFailure: { [weak self] message in
                 DispatchQueue.main.async {
                     self?.handle(.failed)
@@ -121,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.handle(.failed)
                     self.indicator.show(.message("Transcription failed: \(self.modelError ?? error.localizedDescription)"))
                 }
+                if self.machine.takeWaitingPress() { self.handle(.keyDown(at: ProcessInfo.processInfo.systemUptime)) }
             }
         }
     }
@@ -133,18 +149,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 ? "Couldn't make that out"
                 : "Couldn't make that out. Language is set to \(Settings.language.title)."))
         }
-        lastTranscript = text
-        indicator.dismiss()
+        paster.settle() // may add the previous text to `unpasted`
+        lastTranscript = unpasted.isEmpty ? text : unpasted + " " + text
+        if unpasted.isEmpty {
+            indicator.dismiss()
+        } else {
+            indicator.show(.message("The text before this wasn't pasted. Both are in the Bakbak menu."))
+        }
+        unpasted = ""
         paster.paste(text, onRead: { [log, releasedAt] in
             let ms = (ProcessInfo.processInfo.systemUptime - releasedAt) * 1000
             let memory = memoryFootprintMB()
             log.notice("release to paste \(ms, format: .fixed(precision: 0)) ms, memory \(memory.current, format: .fixed(precision: 0)) MB, peak \(memory.peak, format: .fixed(precision: 0)) MB")
         }, completion: { [weak self] outcome in
-            guard let self, self.machine.state == .idle else { return }
+            guard let self else { return }
             switch outcome {
             case .pasted: break
             case .passwordField: self.indicator.show(.message("Password field: not pasted. Text is in the Bakbak menu."))
-            case .notPasted: self.indicator.show(.message("Couldn't paste. Text is in the Bakbak menu."))
+            case .notPasted where self.machine.state == .idle:
+                self.indicator.show(.message("Couldn't paste. Text is in the Bakbak menu."))
+            case .notPasted, .interrupted: self.unpasted = self.lastTranscript
             }
         })
     }
@@ -197,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseHotkey(_ item: NSMenuItem) {
         guard let hotkey = (item.representedObject as? String).flatMap(Hotkey.init) else { return }
+        handle(.otherKey) // stop recording, because the old key's release won't be noticed
         Settings.hotkey = hotkey
         hotkeys.setHotkey(hotkey)
     }

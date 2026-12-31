@@ -2,8 +2,8 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
-/// First-run window for the two permissions. Checks them only while it is open.
-final class Setup: NSObject, NSWindowDelegate, ObservableObject {
+/// First-run window for the two permissions. Keeps checking, even if the window is closed, until both are granted.
+final class Setup: ObservableObject {
     @Published private(set) var microphone = false
     @Published private(set) var accessibility = false
     private var window: NSWindow?
@@ -12,7 +12,6 @@ final class Setup: NSObject, NSWindowDelegate, ObservableObject {
 
     init(onReady: @escaping () -> Void) {
         self.onReady = onReady
-        super.init()
         refresh()
     }
 
@@ -30,7 +29,6 @@ final class Setup: NSObject, NSWindowDelegate, ObservableObject {
             let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
             window.title = "Set up Bakbak"
             window.isReleasedWhenClosed = false
-            window.delegate = self
             window.contentView = NSHostingView(rootView: SetupView(setup: self))
             window.setContentSize(window.contentView!.fittingSize)
             window.center()
@@ -41,15 +39,12 @@ final class Setup: NSObject, NSWindowDelegate, ObservableObject {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
-            let wasReady = isReady
             refresh()
-            if isReady && !wasReady { onReady() }
+            guard isReady else { return }
+            timer?.invalidate()
+            timer = nil
+            onReady()
         }
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        timer?.invalidate()
-        timer = nil
     }
 
     func requestMicrophone() {

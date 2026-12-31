@@ -41,6 +41,41 @@ struct DictationMachineTests {
         #expect(machine.handle(.transcribed(id: 1)) == .deliver)
     }
 
+    @Test mutating func pressDuringTranscriptionStartsAfterDelivery() {
+        _ = machine.handle(.keyDown(at: 10))
+        _ = machine.handle(.keyUp(at: 12))
+        #expect(machine.handle(.keyDown(at: 12.1)) == .none)
+        #expect(machine.takeWaitingPress() == false) // not before the result is delivered
+        #expect(machine.handle(.transcribed(id: 1)) == .deliver)
+        #expect(machine.takeWaitingPress() == true)
+        #expect(machine.takeWaitingPress() == false)
+    }
+
+    @Test mutating func pressReleasedBeforeDeliveryIsForgotten() {
+        _ = machine.handle(.keyDown(at: 10))
+        _ = machine.handle(.keyUp(at: 12))
+        _ = machine.handle(.keyDown(at: 12.1))
+        _ = machine.handle(.keyUp(at: 12.2))
+        _ = machine.handle(.transcribed(id: 1))
+        #expect(machine.takeWaitingPress() == false)
+    }
+
+    @Test mutating func keyStuckAtTheTimeLimitDoesNotRestart() {
+        _ = machine.handle(.keyDown(at: 10))
+        _ = machine.handle(.timeLimit)
+        _ = machine.handle(.transcribed(id: 1))
+        #expect(machine.takeWaitingPress() == false)
+    }
+
+    @Test mutating func shortcutCancelsRecordingButNotTranscription() {
+        _ = machine.handle(.keyDown(at: 10))
+        #expect(machine.handle(.otherKey) == .discardRecording)
+        _ = machine.handle(.keyDown(at: 20))
+        _ = machine.handle(.keyUp(at: 22))
+        #expect(machine.handle(.otherKey) == .none)
+        #expect(machine.handle(.transcribed(id: 1)) == .deliver)
+    }
+
     @Test mutating func escapeDoesNothingWhenIdle() {
         #expect(machine.handle(.cancel) == .none)
     }

@@ -1,0 +1,6 @@
+# My voice. Never commit.
+samples/
+# Fetched and built by scripts/setup.sh
+vendor/
+.build/
+.DS_Store

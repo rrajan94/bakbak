@@ -1,0 +1,20 @@
+English|I'll be about ten minutes late, so please start the meeting without me.
+English|Can you send me the final version of the document before lunch tomorrow?
+English|The restaurant was fully booked, but they gave us a table outside at 8:30.
+English|Honestly, I think we should wait until Monday before making a decision.
+English|Thanks for your help yesterday, it saved me a lot of time.
+Hindi|मैं आज शाम को थोड़ा देर से घर पहुँचूँगा।
+Hindi|क्या तुमने कल वाली किताब पढ़ ली है?
+Hindi|मौसम बहुत अच्छा है, चलो बाहर घूमने चलते हैं।
+Hindi|मुझे समझ नहीं आ रहा कि उसने ऐसा क्यों कहा।
+Hindi|दुकान बंद होने से पहले दूध और सब्ज़ी ले आना।
+Hinglish|Yaar, kal ki meeting cancel ho gayi hai, ab Monday ko rakhte hain.
+Hinglish|Mujhe yeh feature aaj hi deploy karna hai, warna client naraaz ho jayega.
+Hinglish|Tum please mujhe link share kar do, main thodi der mein check karta hoon.
+Hinglish|Weekend ka kya plan hai, movie dekhne chalein ya ghar pe chill karein?
+Hinglish|Mera laptop bahut slow ho gaya hai, lagta hai restart karna padega.
+Technical|The Kubernetes pod keeps restarting because the readiness probe is failing.
+Technical|We store the LangGraph checkpoints in Postgres and cache the sessions in Redis.
+Technical|The webhook returns a 502 when the payload is larger than one megabyte.
+Technical|Add an index on the user ID column and run the migration in staging first.
+Technical|I moved the Kafka consumer into its own service, added a retry queue with exponential backoff, and wired the webhook to FastAPI, but the Docker build still fails in the CI pipeline, so let's debug that tomorrow before we merge the pull request.

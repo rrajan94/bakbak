@@ -13,7 +13,8 @@ public func inLatinLetters(_ text: String) -> String {
         case 0x964, 0x965: endWord(); result += "." // danda
         case 0x966...0x96F: endWord(); result += String(scalar.value - 0x966) // digits
         case 0x900...0x97F: word.append(scalar)
-        case 0x200C, 0x200D: break // invisible joiners
+        case 0x200C, 0x200D: // Keep joiners outside Devanagari, e.g. in emoji.
+            if word.isEmpty { result.unicodeScalars.append(scalar) }
         default: endWord(); result.unicodeScalars.append(scalar)
         }
     }

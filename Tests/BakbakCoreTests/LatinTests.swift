@@ -24,4 +24,12 @@ struct LatinTests {
         #expect(inLatinLetters(text) == "Let's meet at 5:30 PM, okay? nahi 10!\n— Zoë 👍🏽")
         #expect(inLatinLetters("") == "")
     }
+
+    @Test func joinersAreIgnoredOnlyInDevanagariWords() {
+        #expect(inLatinLetters("नहीं 👩‍💻") == "nahi 👩‍💻")
+        let persian = "می\u{200C}خواهم"
+        #expect(inLatinLetters(persian) == persian)
+        #expect(inLatinLetters("मित्\u{200D}र") == "mitra")
+        #expect(inLatinLetters("मित्\u{200C}र") == "mitra")
+    }
 }
